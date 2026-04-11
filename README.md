@@ -1,56 +1,46 @@
-# StadiumIQ
+# 🏟️ StadiumIQ — AI Stadium Intelligence
 
-<br/>
-<div align="center">
-  <h3><strong>Real-Time Multi-Agent AI Command Center for Large-Scale Venues</strong></h3>
-</div>
-<br/>
-
-## 🛑 The Problem
-Large-scale sporting venues handle upwards of 60,000 to 100,000 attendees at once. Traditional stadium operations are reactive—staff monitor camera feeds and respond to crowd crushes, endless concession lines, and medical emergencies only *after* they occur. This causes dangerous bottlenecks, frustrated fans, and lost vendor revenue due to poor line balancing.
-
-## 💡 The Solution
-**StadiumIQ** is a proactive AI operations platform. Instead of relying purely on human monitoring, StadiumIQ utilizes a **Multi-Agent Artificial Intelligence System** to predict crowd movement, automatically balance queue loads via targeted flash incentives, and autonomously lock down areas during safety incidents. 
-
-It seamlessly bridges the gap between the Operator Dashboard and the Fan's mobile phone—shaping demand in real-time.
-
-## 🚀 Key Features
-1. **Dynamic Demand Shaping**: The *Queue Agent* analyzes wait times and automatically pushes "Flash Incentives" (e.g., 20% off merch) to fans' phones to pull them away from congested areas to empty ones.
-2. **Autonomous Incident Containment**: The *Safety Agent* monitors for critical triggers (e.g., medical emergencies). It instantly isolates the zone on the SVG heatmap (flashing hazard pattern) and halts all crowd routing into the sector.
-3. **Congestion-Aware Adaptive Routing**: The *Navigation Agent* acts as "Waze for pedestrians," constantly pinging the floor plan and rerouting fans dynamically based on real-time crowd density weights.
-4. **Gemini NLP Incident Reports**: When a crisis occurs, **Gemini 2.0 Flash** generates a natural-language executive summary outlining the exact security recommendations needed for ground staff.
-
-## 🧠 System Architecture
-We use a **Thin-LLM Strategy** to optimize for both latency and cost.
-- **Deterministic Loop**: 0ms latency. Distance math, pathfinding, and density heatmaps run locally via pure TypeScript rules in a 2.0s tick loop.
-- **Cognitive Loop**: The Gemini 2.0 Flash API is reserved for high-leverage cognitive tasks—structuring JSON reports for complex safety incidents and translating system data into empathetic fan-facing push messages.
-
-## 🛠️ Tech Stack
-- **Frontend App**: React 19 + TypeScript + Vite
-- **UI Design**: Vanilla CSS (Custom Glassmorphism Design System), Lucide Icons
-- **Backend & Database**: Firebase Firestore (Real-time `onSnapshot` data sync)
-- **Functions**: Firebase Cloud Functions (Node.js)
-- **AI Models**: Google Generative AI (Gemini 2.0 Flash with `responseSchema` validation)
-
-## 🎬 Demo Instructions (Local)
-
-1. Clone the repository and run `npm install`.
-2. Run `npm run dev` to start the frontend.
-3. Navigate to `http://localhost:5173`.
-4. **Trigger a Medical Emergency**: Click the trigger button. Watch the North Stand isolate into a hazard pattern, see the AI Agent override alerts stream in, and view the Gemini AI Report panel populate.
-5. **Deploy a Flash Incentive**: Click "Halftime Surge". Wait 5 seconds for the AI to suggest an incentive on the right panel. Click **Deploy**. Open the **Fan View** (left sidebar) to see the push notification land on the mobile mockup overlay.
+StadiumIQ is a real-time, multi-agent AI system designed to intelligently monitor, manage, and optimize the live venue experience. By leveraging Google Gemini, it serves as a bridge between stadium operations teams and individual fans, ensuring ultimate safety and an unparalleled visitor experience.
 
 ---
 
-## 🏆 Evaluation Mapping
+## 🎯 Chosen Vertical
+**Live Event Management / Smart Stadiums**  
+Managing crowds of 50,000+ people in a stadium comes with immense logistical complexity. Sudden bursts of crowd volume, long bottlenecks at concession stands, and the looming risk of crowd crush or medical emergencies remain significant challenges. StadiumIQ attacks these problems directly by replacing static cameras and reactive personnel with a proactive, real-time AI simulation and orchestration layer.
 
-We built StadiumIQ specifically around core engineering excellence standard:
+---
 
-| Criterion | How StadiumIQ Qualifies |
-|-----------|------------------------|
-| **Code Quality** | Clean, modular TypeScript. Component separation is strict (`hooks`, `components`, `services`, `types`). The multi-agent orchestrator logic is decoupled from side-effects. |
-| **Security** | PII-free anonymous Firebase Authentication for fans. Firestore Security Rules prevent fans from writing to any live simulation data layers. |
-| **Efficiency** | Our "Thin-LLM" strategy means we don't spam API calls every 2 seconds. The core loop is deterministic math ($0 cost), and Gemini is called exclusively via Cloud Functions upon critical event writes. |
-| **Testing** | Because we built our own highly customizable React Simulation Engine (with sinusoidal drift and noise constraints), the application can be aggressively integration-tested through reliable, repeatable state injection. |
-| **Accessibility** | High contrast, accessible dark mode. Hazards don't just shift to red; they use distinct diagonal striping to ensure colorblind accessibility. |
-| **Google Services** | Deep, native integration with Firebase (Auth + Firestore + Functions) and the Google Generative AI SDK (utilizing Native JSON Schema output constraints). |
+## 🧠 Approach and Logic
+StadiumIQ utilizes a **Multi-Agent Orchestration Protocol**, where specialized AI agents continuously process localized venue data and collaborate to handle anomalies. 
+
+The rationale behind using independent agents is to separate concerns and handle constraints seamlessly:
+1. **Crowd Agent**: Assesses localized population densities, predicts crowd clustering, and assigns risk likelihood to zones.
+2. **Queue Agent**: Continuously balances wait times across the stadium (e.g., recognizing that "Food Court A" has a 15-minute line, while "Food Court B" has zero wait).
+3. **Safety Agent**: The highest-priority constraint solver. If an emergency occurs, it unilaterally asserts immediate lockdowns and generates security protocol recommendations.
+4. **Experience & Navigation Agents**: Synthesize the raw analytics from the previous three agents to broadcast frictionless, context-aware push notifications (and flash incentives) straight to the mobile devices of localized fans.
+
+Instead of hitting the AI for every minor update in the stadium, the system batches live analytics using an intermediary Simulation Engine, passing only meaningful threshold deviations to Gemini for natural language assessment and dispatch routing.
+
+---
+
+## ⚙️ How the Solution Works
+
+**1. The "Dual-Tier" Applications**
+- **Admin Command Center (React/Vite)**: An interactive live-dashboard visualizing localized densities across the stadium overlay. Features manual event triggering (e.g., Medical Emergencies, Halftime Surge) to gauge agent response.
+- **Fan PWA**: A standalone, frictionless mobile app environment running on frictionless anonymous Firebase Authentication. Fans get AI navigation insights, see wait times, and get flash-deal alerts tailored to their section.
+
+**2. Simulation & Real-time Integration**
+- Live ticks update crowd metrics and queue wait values every few seconds. 
+- The Simulation Engine commits state changes to a centralized **Firebase Firestore** real-time database. 
+- The Fan PWA passively subscribes via Firebase `onSnapshot` listeners to remain perfectly synchronized with the operations center in real-time. 
+
+**3. Server-Side AI (Gemini + Cloud Functions)**
+- All AI generative logic (for chat navigation, incident summaries, and agent reasoning) operates in secure **Firebase Cloud Functions** representing a proxy layer. 
+- The Cloud Function executes strict system prompts using `@google/generative-ai` securely on the backend, converting structured inputs into formatted JSON anomaly reports without ever exposing API keys to the client payload. Additonally, a deduplication mechanism limits redundant analysis during mass-cascading events.
+
+---
+
+## 🛑 Assumptions Made
+- **Ubiquitous Network Connectivity:** It is assumed the stadium possesses robust, zero-latency local area infrastructure or sufficient 5G penetration to handle high-frequency bidirectional Firestore streams.
+- **Hardware Integration Status:** The simulation currently generates its own localized density telemetry. In a production state, we assume this data stream is piped from tangible turnstile APIs, Bluetooth BLE beacons, or pre-existing computer-vision CCTV heatmapping architectures. 
+- **Fan PWA Adoption:** The system assumes a meaningful adoption floor for the Fan application. The queue-balancing "Flash Incentive" architecture assumes that offering a 15% discount will predictably move % of the localized populace, acting as an active traffic-shaping lever. 
