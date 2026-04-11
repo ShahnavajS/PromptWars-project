@@ -30,6 +30,9 @@ const AlertFeed: React.FC<AlertFeedProps> = ({ alerts }) => {
   const criticalCount = alerts.filter(a => a.severity === 'critical').length;
   const warningCount = alerts.filter(a => a.severity === 'warning').length;
 
+  // Latest critical alert for screen reader announcement
+  const latestCritical = alerts.find(a => a.severity === 'critical');
+
   return (
     <div className="panel-section" style={{ flex: 2 }}>
       <div className="panel-section-header">
@@ -43,7 +46,20 @@ const AlertFeed: React.FC<AlertFeedProps> = ({ alerts }) => {
           {criticalCount === 0 && warningCount === 0 && <span className="count-badge info">nominal</span>}
         </div>
       </div>
-      <div className="panel-section-body">
+
+      {/* Screen reader announcements for critical alerts */}
+      {latestCritical && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="sr-only"
+          style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0,0,0,0)' }}
+        >
+          Critical alert: {latestCritical.title}. {latestCritical.message}
+        </div>
+      )}
+
+      <div className="panel-section-body" role="feed" aria-label="Agent intelligence alerts">
         {alerts.length === 0 && (
           <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.75rem' }}>
             Agents initializing...
@@ -54,6 +70,8 @@ const AlertFeed: React.FC<AlertFeedProps> = ({ alerts }) => {
             key={alert.id}
             className={`alert-item ${alert.severity}`}
             style={{ animationDelay: `${idx * 0.05}s` }}
+            role="article"
+            aria-label={`${alert.severity} alert: ${alert.title}`}
           >
             <div className="alert-header">
               <span className="alert-title" style={{
@@ -68,7 +86,7 @@ const AlertFeed: React.FC<AlertFeedProps> = ({ alerts }) => {
             <div className="alert-message">{alert.message}</div>
             <span className="alert-agent">{AGENT_LABELS[alert.agent] || alert.agent}</span>
             {alert.actionable && alert.action && (
-              <button className="alert-action-btn" style={{ marginLeft: '0.4rem' }}>
+              <button className="alert-action-btn" style={{ marginLeft: '0.4rem' }} aria-label={`Action: ${alert.action.label}`}>
                 {alert.action.label}
               </button>
             )}

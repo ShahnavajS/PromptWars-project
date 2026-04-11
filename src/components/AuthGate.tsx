@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Smartphone, LogIn, Loader2 } from 'lucide-react';
+import { ShieldCheck, Smartphone, Loader2 } from 'lucide-react';
 import { signInFan, signInAdmin, auth } from '../services/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 
 interface AuthGateProps {
   onAuthSuccess: (role: 'fan' | 'admin') => void;
@@ -10,27 +11,45 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
   const [mode, setMode] = useState<'landing' | 'admin-login'>('landing');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // Start true to check existing session
   const [error, setError] = useState('');
 
-  // Auto-redirect if somehow already logged in based on hash
+  // Check for existing authenticated session on mount
   useEffect(() => {
-    if (window.location.hash === '#fan') {
-      handleFanAccess();
-    }
-  }, []);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        // User already authenticated — determine role from custom claims
+        user.getIdTokenResult().then((tokenResult) => {
+          if (tokenResult.claims.admin) {
+            onAuthSuccess('admin');
+          } else if (user.isAnonymous) {
+            onAuthSuccess('fan');
+          } else {
+            // Signed in but not admin — treat as fan
+            onAuthSuccess('fan');
+          }
+        }).catch(() => {
+          // Token check failed, stay on landing
+          setLoading(false);
+        });
+      } else {
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [onAuthSuccess]);
 
   const handleFanAccess = async () => {
     setLoading(true);
+    setError('');
     try {
       await signInFan(); // Anonymous frictionless auth
-      window.location.hash = '#fan';
       onAuthSuccess('fan');
-    } catch (err) {
-      console.error(err);
-      // Fallback for hackathon if API key fails
-      window.location.hash = '#fan';
-      onAuthSuccess('fan');
+    } catch (err: any) {
+      console.error('[AuthGate] Fan sign-in failed:', err);
+      setError('Could not connect. Please try again.');
+      setLoading(false);
     }
   };
 
@@ -41,21 +60,26 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
 
     try {
       await signInAdmin(email, password);
-      window.location.hash = '#admin';
       onAuthSuccess('admin');
     } catch (err: any) {
-      // ⚠️ HACKATHON FALLBACK ⚠️ 
-      // Allows demo to proceed even if Firebase Auth provider isn't enabled yet
-      if (email === 'admin@stadiumiq.com') {
-        console.warn('Firebase Auth failed, but activating Demo Override.');
-        window.location.hash = '#admin';
-        onAuthSuccess('admin');
-        return;
-      }
       setError(err.message || 'Invalid admin credentials');
       setLoading(false);
     }
   };
+
+  // Show loading spinner while checking existing session
+  if (loading && mode === 'landing' && !email) {
+    return (
+      <div className="auth-landing-wrapper">
+        <div className="auth-landing-card" style={{ textAlign: 'center', padding: '3rem' }}>
+          <Loader2 size={32} className="spin" color="var(--accent-blue)" />
+          <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '0.85rem' }}>
+            Checking session...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (mode === 'admin-login') {
     return (
@@ -69,38 +93,44 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
 
           <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div className="admin-input-group">
-              <input 
-                type="email" 
-                placeholder="Admin Email" 
+              <input
+                id="admin-email"
+                type="email"
+                placeholder="Admin Email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
+                autoComplete="email"
+                aria-label="Admin email address"
               />
             </div>
             <div className="admin-input-group">
-              <input 
-                type="password" 
-                placeholder="Password" 
+              <input
+                id="admin-password"
+                type="password"
+                placeholder="Password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
+                aria-label="Admin password"
               />
             </div>
 
-            {error && <div className="admin-login-error">{error}</div>}
+            {error && <div className="admin-login-error" role="alert">{error}</div>}
 
-            <button 
-              type="submit" 
-              className="auth-landing-btn" 
+            <button
+              type="submit"
+              className="auth-landing-btn"
               style={{ background: 'linear-gradient(135deg, var(--accent-blue), var(--accent-purple))', marginTop: '1rem' }}
               disabled={loading}
             >
               {loading ? <Loader2 size={18} className="spin" /> : 'Authenticate'}
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="auth-landing-btn admin"
-              onClick={() => setMode('landing')}
+              onClick={() => { setMode('landing'); setError(''); }}
               style={{ marginTop: '0.5rem', padding: '0.5rem', fontSize: '0.8rem' }}
             >
               Back
@@ -119,11 +149,13 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Select your experience to continue</p>
         </div>
 
+        {error && <div className="admin-login-error" role="alert">{error}</div>}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <button className="auth-landing-btn fan" onClick={handleFanAccess} disabled={loading}>
             {loading ? <Loader2 size={18} className="spin" /> : <><Smartphone size={18} /> Enter Fan Mode</>}
           </button>
-          
+
           <button className="auth-landing-btn admin" onClick={() => setMode('admin-login')} disabled={loading}>
             <ShieldCheck size={18} /> Admin Login
           </button>

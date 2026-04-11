@@ -4,7 +4,7 @@
 // ============================================
 
 import React, { useState, useEffect } from 'react';
-import { Brain, Loader, AlertTriangle, CheckCircle, ChevronRight } from 'lucide-react';
+import { Brain, Loader, ChevronRight } from 'lucide-react';
 import type { Zone, AgentAlert, ScenarioEvent } from '../types';
 import { generateIncidentSummary, type GeminiSummary } from '../services/gemini';
 

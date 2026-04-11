@@ -51,8 +51,8 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
   const hotZones = zones.filter(z => z.density > 0.7);
 
   return (
-    <div className="map-container">
-      <div className="map-header">Live Density Overlay</div>
+    <div className="map-container" role="region" aria-label="Stadium live density heatmap">
+      <div className="map-header" id="map-heading">Live Density Overlay</div>
       <div className="map-grid" />
 
       <svg
@@ -60,6 +60,8 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
         width="100%"
         height="100%"
         style={{ position: 'absolute', inset: 0 }}
+        role="img"
+        aria-labelledby="map-heading"
       >
         <defs>
           <pattern id="lockdown-stripe" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -231,7 +233,7 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
         </div>
       )}
 
-      <div className="map-badge">
+      <div className="map-badge" role="status" aria-live="polite">
         ● AI Density Overlay Active — {zones.length} zones tracked
       </div>
     </div>

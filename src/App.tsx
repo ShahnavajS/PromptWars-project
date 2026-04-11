@@ -3,19 +3,17 @@
 // Multi-Agent AI Stadium Intelligence Platform
 // ============================================
 
-import React, { useState } from 'react';
+import { useState, useCallback } from 'react';
 import {
   LayoutDashboard,
   Radio,
   Users,
-  ShieldCheck,
-  Navigation,
   Sparkles,
-  Smartphone,
   Play,
   Pause,
   Activity,
   Brain,
+  LogOut,
 } from 'lucide-react';
 import { useSimulation } from './hooks/useSimulation';
 import StadiumMap from './components/StadiumMap';
@@ -27,15 +25,20 @@ import FanPreview from './components/FanPreview';
 import IncidentReport from './components/IncidentReport';
 import AIChat from './components/AIChat';
 import AuthGate from './components/AuthGate';
+import { signOutAdmin } from './services/firebase';
 
 function App() {
   const { state, isRunning, triggerEvent, deployIncentive, toggleSimulation } = useSimulation();
-  const [authMode, setAuthMode] = useState<'fan' | 'admin' | null>(() => {
-    // Check hash for frictionless hot-reload
-    if (window.location.hash === '#fan') return 'fan';
-    if (window.location.hash === '#admin') return 'admin';
-    return null;
-  });
+  const [authMode, setAuthMode] = useState<'fan' | 'admin' | null>(null);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await signOutAdmin();
+    } catch {
+      // Ignore sign-out errors
+    }
+    setAuthMode(null);
+  }, []);
 
   if (!authMode) {
     return <AuthGate onAuthSuccess={(role) => setAuthMode(role)} />;
@@ -108,6 +111,28 @@ function App() {
               </span>
             </div>
           </div>
+          <button
+            onClick={handleLogout}
+            style={{
+              marginTop: '0.75rem',
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.4rem',
+              padding: '0.5rem',
+              fontSize: '0.7rem',
+              color: 'var(--text-secondary)',
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm)',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+            }}
+            aria-label="Sign out of admin panel"
+          >
+            <LogOut size={12} /> Sign Out
+          </button>
         </div>
       </aside>
 

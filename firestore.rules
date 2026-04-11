@@ -2,21 +2,51 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Live data — fans can read, only operators can write
-    match /live/{document=**} {
+    // ── Public live data — fans can read zone/routing/incentive data ──
+    match /live/zones {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+    match /live/routing {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+    match /live/incentives {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+    match /live/fan-notification {
       allow read: if true;
       allow write: if request.auth != null && request.auth.token.admin == true;
     }
 
-    // Fan-specific data
+    // ── Restricted live data — only admins can read/write incidents & alerts ──
+    match /live/incidents/{document=**} {
+      allow read: if request.auth != null && request.auth.token.admin == true;
+      allow write: if request.auth != null;
+    }
+    match /live/auto-alerts {
+      allow read: if request.auth != null && request.auth.token.admin == true;
+      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+    match /live/ai-dedup {
+      allow read, write: if false; // Only server-side (Cloud Functions)
+    }
+
+    // ── Fan-specific data ──
     match /fans/{uid}/{document=**} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false; // Only server writes
     }
 
-    // Admin config
+    // ── Admin config ──
     match /admin/{document=**} {
       allow read, write: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    // ── Default deny everything else ──
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

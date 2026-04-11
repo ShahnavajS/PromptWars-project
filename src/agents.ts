@@ -3,7 +3,7 @@
 // 5 specialized agents + orchestrator
 // ============================================
 
-import type { Zone, QueuePoint, AgentAlert, AgentStatus, AgentId, FlashIncentive, FanNotification, ScenarioEvent } from './types';
+import type { Zone, QueuePoint, AgentAlert, AgentStatus, FlashIncentive, FanNotification, ScenarioEvent } from './types';
 
 let alertIdCounter = 0;
 let fanNotifCounter = 0;
@@ -97,7 +97,7 @@ export function runCrowdAgent(zones: Zone[], tickCount: number): { alerts: Agent
 // AGENT 2: Queue Agent 🟡
 // ══════════════════════════════════════════════════════════════════
 
-export function runQueueAgent(queues: QueuePoint[], zones: Zone[], tickCount: number): { alerts: AgentAlert[]; status: AgentStatus; incentives: FlashIncentive[] } {
+export function runQueueAgent(queues: QueuePoint[], _zones: Zone[], tickCount: number): { alerts: AgentAlert[]; status: AgentStatus; incentives: FlashIncentive[] } {
   const alerts: AgentAlert[] = [];
   const incentives: FlashIncentive[] = [];
   let worstStatus: 'active' | 'alert' | 'critical' = 'active';

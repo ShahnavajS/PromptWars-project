@@ -1,11 +1,14 @@
 // ============================================
 // StadiumIQ — AI Chat Assistant
 // Gemini-powered conversational stadium guide
+// Secured via Cloud Function proxy (no API key on client)
 // ============================================
 
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageCircle, Send, X, Bot, User, Loader, Sparkles } from 'lucide-react';
-import type { Zone, QueuePoint, SimulationState } from '../types';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getApp } from 'firebase/app';
+import type { SimulationState } from '../types';
 
 interface ChatMessage {
   id: string;
@@ -18,8 +21,16 @@ interface AIChatProps {
   state: SimulationState;
 }
 
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
-const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+// ── Cloud Function reference (cached) ────────
+let _chatFn: ReturnType<typeof httpsCallable> | null = null;
+
+function getChatFn() {
+  if (!_chatFn) {
+    const functions = getFunctions(getApp());
+    _chatFn = httpsCallable(functions, 'geminiChatProxy');
+  }
+  return _chatFn;
+}
 
 function buildSystemContext(state: SimulationState): string {
   const topZones = [...state.zones]
@@ -73,34 +84,14 @@ RULES:
 - Never make up data — only use what's provided above.`;
 }
 
-async function callGemini(messages: ChatMessage[], systemContext: string): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    return getFallbackResponse(messages[messages.length - 1].content);
-  }
-
+async function callGemini(userMessage: string, systemContext: string): Promise<string> {
   try {
-    const contents = [
-      { role: 'user', parts: [{ text: systemContext + '\n\nUser: ' + messages[messages.length - 1].content }] }
-    ];
-
-    const response = await fetch(`${GEMINI_ENDPOINT}?key=${GEMINI_API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 150,
-        },
-      }),
-    });
-
-    if (!response.ok) throw new Error('API error');
-
-    const data = await response.json();
-    return data.candidates?.[0]?.content?.parts?.[0]?.text || getFallbackResponse(messages[messages.length - 1].content);
+    const fn = getChatFn();
+    const result = await fn({ prompt: userMessage, systemContext });
+    const data = result.data as { reply: string };
+    return data.reply || getFallbackResponse(userMessage);
   } catch {
-    return getFallbackResponse(messages[messages.length - 1].content);
+    return getFallbackResponse(userMessage);
   }
 }
 
@@ -161,13 +152,13 @@ const AIChat: React.FC<AIChatProps> = ({ state }) => {
       content: query,
       timestamp: Date.now(),
     };
-    
+
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
 
     const systemContext = buildSystemContext(state);
-    const reply = await callGemini([...messages, userMsg], systemContext);
+    const reply = await callGemini(query, systemContext);
 
     const assistantMsg: ChatMessage = {
       id: `ai-${Date.now()}`,
@@ -194,7 +185,7 @@ const AIChat: React.FC<AIChatProps> = ({ state }) => {
   }
 
   return (
-    <div className="chat-panel">
+    <div className="chat-panel" role="dialog" aria-label="AI Chat Assistant">
       {/* Header */}
       <div className="chat-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -209,13 +200,14 @@ const AIChat: React.FC<AIChatProps> = ({ state }) => {
         <button
           onClick={() => setIsOpen(false)}
           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem' }}
+          aria-label="Close chat"
         >
           <X size={16} color="var(--text-secondary)" />
         </button>
       </div>
 
       {/* Messages */}
-      <div className="chat-messages" ref={scrollRef}>
+      <div className="chat-messages" ref={scrollRef} aria-live="polite">
         {messages.map(msg => (
           <div key={msg.id} className={`chat-msg ${msg.role}`}>
             <div className="chat-msg-icon">
@@ -261,11 +253,13 @@ const AIChat: React.FC<AIChatProps> = ({ state }) => {
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleSend()}
           disabled={isLoading}
+          aria-label="Chat message input"
         />
         <button
           className="chat-send-btn"
           onClick={() => handleSend()}
           disabled={!input.trim() || isLoading}
+          aria-label="Send message"
         >
           <Send size={14} />
         </button>
