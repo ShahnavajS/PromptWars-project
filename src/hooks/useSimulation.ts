@@ -7,7 +7,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import type { SimulationState, AgentAlert, FlashIncentive, FanNotification, ScenarioEvent } from '../types';
 import { SimulationEngine } from '../simulation';
 import { orchestrate } from '../agents';
-import { pushLiveZones, pushOptimalRoute, pushIncentive, pushFanNotification, pushIncident } from '../services/firebase';
+import { pushLiveZones, pushOptimalRoute, pushIncentive, pushFanNotification, pushStadiumEvent, listenToAIDecisions, logSystemEvent, fetchSystemConfig } from '../services/firebase';
+import { trace } from 'firebase/performance';
+import { perf } from '../services/firebase';
 
 const MAX_ALERTS = 25;
 const MAX_FAN_NOTIFS = 10;
@@ -48,6 +50,14 @@ export function useSimulation() {
 
   const [state, setState] = useState<SimulationState>(() => buildInitialState(engineRef.current));
   const [isRunning, setIsRunning] = useState(true);
+  const [threshold, setThreshold] = useState(0.85);
+
+  useEffect(() => {
+    fetchSystemConfig().then(config => {
+      setThreshold(config.threshold);
+      logSystemEvent('config_loaded', { threshold: config.threshold });
+    });
+  }, []);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -121,7 +131,36 @@ export function useSimulation() {
       }
     }, TICK_INTERVAL);
 
-    return () => clearInterval(interval);
+    // ── Listen to Cloud AI Backend ──────────────
+    const unsubscribeAI = listenToAIDecisions((decision) => {
+      console.log('Received Backend AI Decision!', decision);
+      
+      const renderTrace = perf ? trace(perf, 'gemini_decision_received') : null;
+      renderTrace?.start();
+
+      if (decision.action === 'reroute') {
+        logSystemEvent('reroute_triggered', { target: decision.target, reason: decision.reason });
+        
+        const fanNotif: FanNotification = {
+          id: `ai-reroute-${Date.now()}`,
+          timestamp: Date.now(),
+          type: 'route',
+          title: '🚨 AI Reroute Directed 🚨',
+          message: `Heavy crowd detected. Safe Path calculated securely by Gemini: Proceed to ${decision.target}. Reason: ${decision.reason}`,
+          cta: `Route to ${decision.target}`
+        };
+        fanNotifsRef.current = [fanNotif, ...fanNotifsRef.current].slice(0, MAX_FAN_NOTIFS);
+        
+        logSystemEvent('alert_received', { type: 'route', title: '🚨 AI Reroute Directed 🚨' });
+      }
+      
+      renderTrace?.stop();
+    });
+
+    return () => {
+      clearInterval(interval);
+      unsubscribeAI();
+    };
   }, [isRunning]);
 
   const triggerEvent = useCallback((event: ScenarioEvent) => {
@@ -137,7 +176,7 @@ export function useSimulation() {
         'weather-delay': 'north-stand',
       };
       const zoneId = zoneMap[event] || 'north-stand';
-      pushIncident(zoneId, event, `Scenario triggered: ${event}`);
+      pushStadiumEvent('incident', zoneId, 'high', `Scenario triggered: ${event}`);
     }
   }, []);
 
@@ -179,5 +218,6 @@ export function useSimulation() {
     triggerEvent,
     deployIncentive,
     toggleSimulation,
+    threshold,
   };
 }

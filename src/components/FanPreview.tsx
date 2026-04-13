@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { MapPin, Navigation, Shield, Star } from 'lucide-react';
 import type { FanNotification, Zone, QueuePoint } from '../types';
 import { subscribeLiveZones, subscribeLiveIncentives, subscribeFanNotifications } from '../services/firebase';
+import SmartMap from './SmartMap';
 
 interface FanPreviewProps {
   notifications: FanNotification[];
@@ -35,14 +36,7 @@ function notifTypeLabel(type: string): string {
   }
 }
 
-function miniDensityColor(d: number): string {
-  if (d < 0.3) return 'rgba(16, 185, 129, 0.5)';
-  if (d < 0.5) return 'rgba(34, 197, 94, 0.5)';
-  if (d < 0.65) return 'rgba(234, 179, 8, 0.55)';
-  if (d < 0.78) return 'rgba(249, 115, 22, 0.6)';
-  if (d < 0.88) return 'rgba(239, 68, 68, 0.6)';
-  return 'rgba(220, 38, 38, 0.75)';
-}
+// Removed miniDensityColor as it is unused
 
 interface LiveZoneData {
   id: string;
@@ -178,34 +172,9 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '1px' }}>Live View</span>
         </div>
-        <svg viewBox="0 0 200 120" width="100%" height="auto" style={{ maxHeight: '240px' }} role="img" aria-label="Live stadium density heatmap">
-          {/* Stadium outline */}
-          <rect x="5" y="5" width="190" height="110" rx="18" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-          {/* Field */}
-          <ellipse cx="100" cy="60" rx="45" ry="28" fill="rgba(16,185,129,0.04)" stroke="rgba(16,185,129,0.12)" strokeWidth="0.5" />
-          {/* North stand */}
-          <rect x="40" y="8" width="120" height="18" rx="3" fill={miniDensityColor(displayZones.find(z => z.id === 'north-stand')?.density || 0)} opacity={displayZones.find(z => z.id === 'north-stand')?.lockdown ? 0.3 : 1} />
-          {displayZones.find(z => z.id === 'north-stand')?.lockdown && (
-            <text x="100" y="20" textAnchor="middle" fill="#ef4444" fontSize="7" fontWeight="700">⚠ CLOSED</text>
-          )}
-          {/* South stand */}
-          <rect x="40" y="94" width="120" height="18" rx="3" fill={miniDensityColor(displayZones.find(z => z.id === 'south-stand')?.density || 0)} />
-          {/* East stand */}
-          <rect x="165" y="28" width="25" height="64" rx="3" fill={miniDensityColor(displayZones.find(z => z.id === 'east-stand')?.density || 0)} />
-          {/* West stand */}
-          <rect x="10" y="28" width="25" height="64" rx="3" fill={miniDensityColor(displayZones.find(z => z.id === 'west-stand')?.density || 0)} />
-          {/* Your position dot */}
-          <circle cx="140" cy="32" r="4" fill="var(--accent-blue)">
-            <animate attributeName="r" values="3;5;3" dur="2s" repeatCount="indefinite" />
-          </circle>
-          {/* Optimal exit indicator */}
-          {optimalExit && (
-            <>
-              <path d="M140 32 L155 52 L175 55" stroke="var(--accent-blue)" strokeWidth="1.5" strokeDasharray="4,3" fill="none" opacity="0.6" />
-              <circle cx="175" cy="55" r="3" fill="var(--color-success)" opacity="0.8" />
-            </>
-          )}
-        </svg>
+        
+        <SmartMap zones={displayZones} targetExit={optimalExit?.id} />
+        
       </div>
 
       {/* Smart Insights row */}

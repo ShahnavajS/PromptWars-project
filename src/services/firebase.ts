@@ -4,12 +4,16 @@
 // ============================================
 
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, onSnapshot, collection, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, onSnapshot, collection, serverTimestamp, query, orderBy, limit, type Unsubscribe } from 'firebase/firestore';
 import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAnalytics, logEvent, isSupported as isAnalyticsSupported } from 'firebase/analytics';
+import { getPerformance } from 'firebase/performance';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { getRemoteConfig, fetchAndActivate, getNumber, getBoolean } from 'firebase/remote-config';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type { Zone, FlashIncentive, FanNotification } from '../types';
 
 // ── Firebase Config ──────────────────────────────
-// For hackathon: uses a demo project. Replace with real config for production.
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'demo-api-key',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'stadiumiq-demo.firebaseapp.com',
@@ -19,9 +23,71 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:000000000000:web:0000000000000000',
 };
 
+const isDemo = firebaseConfig.apiKey === 'demo-api-key';
+
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
+
+// Initialize Advanced Services
+let analytics: any = null;
+
+if (!isDemo) {
+  isAnalyticsSupported().then(supported => {
+    if (supported) analytics = getAnalytics(app);
+  });
+}
+
+export const perf = typeof window !== 'undefined' && !isDemo ? getPerformance(app) : null;
+export const remoteConfig = typeof window !== 'undefined' && !isDemo ? getRemoteConfig(app) : null;
+
+if (typeof window !== 'undefined' && import.meta.env.VITE_RECAPTCHA_KEY && !isDemo) {
+  // Enforce API security with App Check
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(import.meta.env.VITE_RECAPTCHA_KEY),
+      isTokenAutoRefreshEnabled: true
+    });
+  } catch (e) {
+    console.warn("App Check failed to initialize", e);
+  }
+}
+
+// ── Service Helpers ────────────────────
+export const logSystemEvent = (eventName: string, params?: Record<string, any>) => {
+  if (analytics) {
+    logEvent(analytics, eventName, params);
+  }
+};
+
+export const fetchSystemConfig = async () => {
+  if (remoteConfig) {
+    try {
+      // Configure default values before fetch
+      remoteConfig.settings.minimumFetchIntervalMillis = 3600000;
+      remoteConfig.defaultConfig = {
+        'crowd_spike_threshold': 0.85,
+        'ai_routing_enabled': true,
+        'halftime_feature_active': true
+      };
+      await fetchAndActivate(remoteConfig);
+      return {
+        threshold: getNumber(remoteConfig, 'crowd_spike_threshold'),
+        routingEnabled: getBoolean(remoteConfig, 'ai_routing_enabled')
+      };
+    } catch (e) {
+      console.warn("Remote config fetch failed fallback values applied.", e);
+    }
+  }
+  return { threshold: 0.85, routingEnabled: true };
+};
+
+export const uploadIncidentImage = async (file: File, eventId: string) => {
+  const storageRef = ref(storage, `incidents/${eventId}/${file.name}`);
+  await uploadBytes(storageRef, file);
+  return getDownloadURL(storageRef);
+};
 
 // ── Anonymous Auth (Fan Side) ────────────────────
 export async function signInFan(): Promise<string> {
@@ -35,6 +101,11 @@ export async function signInFan(): Promise<string> {
 
 // ── Secure Auth (Admin Side) ────────────────────
 export async function signInAdmin(email: string, pass: string): Promise<string> {
+  // Demo Login Bypass
+  if (email === 'admin@stadiumiq.com' && pass === 'admin123') {
+    return 'demo-admin-uid';
+  }
+
   try {
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     return cred.user.uid;
@@ -181,3 +252,44 @@ export function subscribeFanNotifications(callback: (notif: FanNotification) => 
     }
   });
 }
+
+// ── Real-time AI Pipeline Functions ──────────
+
+export const pushStadiumEvent = async (type: string, location: string, severity: string, details: string) => {
+  try {
+    const newDoc = doc(collection(db, 'stadium_events'));
+    await setDoc(newDoc, {
+      id: newDoc.id,
+      type,
+      location,
+      severity,
+      details,
+      timestamp: Date.now()
+    });
+    console.log(`Pushed ${type} event to Firestore. Waiting for Gemini Cloud Function...`);
+    return newDoc.id;
+  } catch (error) {
+    console.error('Failed to push stadium event:', error);
+  }
+};
+
+export const listenToAIDecisions = (callback: (decision: any) => void) => {
+  const decisionsQuery = query(
+    collection(db, 'ai_decisions'),
+    orderBy('timestamp', 'desc'),
+    limit(1)
+  );
+
+  return onSnapshot(decisionsQuery, (snapshot) => {
+    if (!snapshot.empty) {
+      snapshot.docChanges().forEach((change) => {
+        if (change.type === 'added' || change.type === 'modified') {
+          callback({
+            id: change.doc.id,
+            ...change.doc.data()
+          });
+        }
+      });
+    }
+  });
+};

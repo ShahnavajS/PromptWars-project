@@ -4,8 +4,9 @@
 // ============================================
 
 import React from 'react';
-import { Zap, Send, CheckCircle, Activity } from 'lucide-react';
+import { Zap, Send, CheckCircle, Activity, Upload } from 'lucide-react';
 import type { FlashIncentive, AgentStatus } from '../types';
+import { uploadIncidentImage } from '../services/firebase';
 
 interface ActionPanelProps {
   incentives: FlashIncentive[];
@@ -85,6 +86,24 @@ const ActionPanel: React.FC<ActionPanelProps> = ({ incentives, agentStatuses, on
             ))}
           </>
         )}
+
+        {/* Firebase Cloud Storage Module */}
+        <div style={{ marginTop: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.75rem' }}>
+          <div style={{ fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-dim)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+             <Upload size={10} /> Cloud Storage
+          </div>
+          <label className="scenario-btn" style={{ textAlign: 'center', cursor: 'pointer', background: 'rgba(59, 130, 246, 0.1)', border: '1px dashed var(--accent-blue)' }}>
+            <span>Upload Incident Imagery</span>
+            <input type="file" style={{ display: 'none' }} onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                 uploadIncidentImage(file, 'manual-upload').then((url) => {
+                   alert(`File Secured in Firebase Storage: ${url}`);
+                 }).catch(err => alert("Upload failed: " + err.message));
+              }
+            }} />
+          </label>
+        </div>
       </div>
     </div>
   );

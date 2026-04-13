@@ -3,7 +3,7 @@
 // Key metrics at a glance
 // ============================================
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Users, Clock, AlertTriangle, Zap } from 'lucide-react';
 import type { SimulationState } from '../types';
 
@@ -23,11 +23,11 @@ function waitClass(mins: number): string {
   return 'bad';
 }
 
-const StatsGrid: React.FC<StatsGridProps> = ({ state }) => {
-  const avgWait = state.queues.reduce((s, q) => s + q.waitTimeMinutes, 0) / state.queues.length;
-  const maxWait = Math.max(...state.queues.map(q => q.waitTimeMinutes));
-  const criticalZones = state.zones.filter(z => z.density > 0.85).length;
-  const activeAlerts = state.alerts.filter(a => a.severity !== 'info').length;
+const StatsGrid: React.FC<StatsGridProps> = React.memo(({ state }) => {
+  const avgWait = useMemo(() => state.queues.reduce((s, q) => s + q.waitTimeMinutes, 0) / state.queues.length, [state.queues]);
+  const maxWait = useMemo(() => Math.max(...state.queues.map(q => q.waitTimeMinutes)), [state.queues]);
+  const criticalZones = useMemo(() => state.zones.filter(z => z.density > 0.85).length, [state.zones]);
+  const activeAlerts = useMemo(() => state.alerts.filter(a => a.severity !== 'info').length, [state.alerts]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -79,6 +79,6 @@ const StatsGrid: React.FC<StatsGridProps> = ({ state }) => {
       </div>
     </div>
   );
-};
+});
 
 export default StatsGrid;

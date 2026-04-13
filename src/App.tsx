@@ -14,6 +14,7 @@ import {
   Activity,
   Brain,
   LogOut,
+  Presentation,
 } from 'lucide-react';
 import { useSimulation } from './hooks/useSimulation';
 import StadiumMap from './components/StadiumMap';
@@ -25,11 +26,13 @@ import FanPreview from './components/FanPreview';
 import IncidentReport from './components/IncidentReport';
 import AIChat from './components/AIChat';
 import AuthGate from './components/AuthGate';
+import DemoWalkthrough from './components/DemoWalkthrough';
 import { signOutAdmin } from './services/firebase';
 
 function App() {
   const { state, isRunning, triggerEvent, deployIncentive, toggleSimulation } = useSimulation();
   const [authMode, setAuthMode] = useState<'fan' | 'admin' | null>(null);
+  const [showDemo, setShowDemo] = useState(false);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -64,8 +67,11 @@ function App() {
   // Admin Mode
   return (
     <div className="app-layout">
+      {/* ── Skip Link (Accessibility) ── */}
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+
       {/* ── Sidebar ─────────────────────────────── */}
-      <aside className="sidebar">
+      <aside className="sidebar" role="navigation" aria-label="Main navigation">
         <div className="sidebar-logo">
           <div className="sidebar-logo-icon">
             <Radio size={18} color="white" />
@@ -94,6 +100,15 @@ function App() {
         </div>
 
         <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
+          {/* Demo Trigger */}
+          <button
+            className="demo-trigger-btn"
+            onClick={() => setShowDemo(true)}
+            aria-label="Start guided demo walkthrough"
+            style={{ marginBottom: '0.75rem' }}
+          >
+            <Presentation size={14} /> Run Live Demo
+          </button>
           <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '1px' }}>System</div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -137,7 +152,7 @@ function App() {
       </aside>
 
       {/* ── Main Content ───────────────────────── */}
-      <main className="main-content">
+      <main className="main-content" id="main-content" role="main" aria-label="Dashboard content">
         {/* Header */}
         <header className="header">
           <h2 className="header-title">
@@ -216,6 +231,13 @@ function App() {
 
       {/* ── AI Chat Assistant (Floating) ──────── */}
       <AIChat state={state} />
+
+      {/* ── Demo Walkthrough (Floating) ──────── */}
+      <DemoWalkthrough
+        isVisible={showDemo}
+        onClose={() => setShowDemo(false)}
+        onTriggerEvent={triggerEvent}
+      />
     </div>
   );
 }
