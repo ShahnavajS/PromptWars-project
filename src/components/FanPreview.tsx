@@ -4,9 +4,10 @@
 // ============================================
 
 import React, { useState, useEffect } from 'react';
-import { MapPin, Navigation, Shield, Star } from 'lucide-react';
+import { Bell, MapPin, Navigation, Shield, Star } from 'lucide-react';
 import type { FanNotification, Zone, QueuePoint } from '../types';
 import { subscribeLiveZones, subscribeLiveIncentives, subscribeFanNotifications } from '../services/firebase';
+import { listenForFanMessages, registerFanMessaging, type MessagingRegistrationStatus } from '../services/messaging';
 import SmartMap from './SmartMap';
 
 interface FanPreviewProps {
@@ -51,6 +52,8 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
   const [liveZones, setLiveZones] = useState<LiveZoneData[] | null>(null);
   const [liveNotifications, setLiveNotifications] = useState<FanNotification[]>([]);
   const [liveIncentive, setLiveIncentive] = useState<{ discount: number; message: string; targetQueue: string } | null>(null);
+  const [messagingStatus, setMessagingStatus] = useState<MessagingRegistrationStatus | 'idle'>('idle');
+  const [messagingMessage, setMessagingMessage] = useState('Enable live push alerts for your section.');
 
   useEffect(() => {
     // Subscribe to live zone data from Firebase
@@ -79,6 +82,34 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
     };
   }, []);
 
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+
+    listenForFanMessages((payload) => {
+      const timestamp = Date.now();
+      const title = payload.notification?.title || payload.data?.title || 'Live StadiumIQ alert';
+      const message = payload.notification?.body || payload.data?.body || 'New live guidance is available.';
+
+      setLiveNotifications(prev => [
+        {
+          id: `fcm-${payload.messageId || timestamp}`,
+          timestamp,
+          type: (payload.data?.type as FanNotification['type']) || 'info',
+          title,
+          message,
+          cta: payload.data?.cta,
+        },
+        ...prev,
+      ].slice(0, 10));
+    }).then((listener) => {
+      unsubscribe = listener;
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, []);
+
   // Merge: prefer live Firebase data, fall back to props
   const displayZones = liveZones
     ? propZones.map(z => {
@@ -101,11 +132,13 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
     return merged.slice(0, 10);
   })();
 
+  const displayNotifications = [...allNotifications];
+
   // Inject live incentive as notification if present
-  if (liveIncentive && !allNotifications.some(n => n.title.includes(String(liveIncentive.discount)))) {
-    allNotifications.unshift({
-      id: `live-incentive-${Date.now()}`,
-      timestamp: Date.now(),
+  if (liveIncentive && !displayNotifications.some(n => n.title.includes(String(liveIncentive.discount)))) {
+    displayNotifications.unshift({
+      id: `live-incentive-${liveIncentive.targetQueue}-${liveIncentive.discount}`,
+      timestamp: 0,
       type: 'incentive',
       title: `🎯 ${liveIncentive.discount}% Off Flash Deal!`,
       message: liveIncentive.message,
@@ -118,6 +151,13 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
   const optimalExit = [...displayZones].filter(z => z.type === 'gate').sort((a, b) => a.density - b.density)[0];
 
   const hasLockdown = displayZones.some(z => z.lockdown);
+  const handleEnablePushAlerts = async () => {
+    setMessagingStatus('failed');
+    setMessagingMessage('Requesting notification permission...');
+    const result = await registerFanMessaging('section-204');
+    setMessagingStatus(result.status);
+    setMessagingMessage(result.message);
+  };
 
   return (
     <div className="standalone-fan-app" role="main" aria-label="Fan stadium companion">
@@ -128,6 +168,24 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
           <h2 className="text-gradient" style={{ fontSize: '1.75rem', margin: 0 }}>StadiumIQ</h2>
         </div>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.25rem' }}>Your intelligent stadium companion</p>
+        <button
+          className="fan-alerts-btn"
+          onClick={handleEnablePushAlerts}
+          disabled={messagingStatus === 'enabled'}
+          aria-label="Enable live push alerts"
+          style={{ marginTop: '0.75rem' }}
+        >
+          <Bell size={14} />
+          {messagingStatus === 'enabled' ? 'Live Alerts Enabled' : 'Enable Live Alerts'}
+        </button>
+        <span style={{
+          fontSize: '0.68rem',
+          color: messagingStatus === 'enabled' ? 'var(--color-success)' : 'var(--text-dim)',
+          marginTop: '0.35rem',
+          textAlign: 'center',
+        }}>
+          {messagingMessage}
+        </span>
         {liveZones && (
           <span style={{ fontSize: '0.65rem', color: 'var(--color-success)', marginTop: '0.25rem' }}>● Connected to live data</span>
         )}
@@ -233,7 +291,7 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
       </div>
 
       {/* Notifications */}
-      {allNotifications.length === 0 && (
+      {displayNotifications.length === 0 && (
         <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-dim)' }}>
           <Star size={32} color="var(--text-dim)" style={{ marginBottom: '0.75rem', display: 'inline-block' }} />
           <br />
@@ -243,7 +301,7 @@ const FanPreview: React.FC<FanPreviewProps> = ({ notifications: propNotification
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }} role="feed" aria-label="Fan notifications">
-        {allNotifications.slice(0, 4).map((notif) => (
+        {displayNotifications.slice(0, 4).map((notif) => (
           <div key={notif.id} className="fan-notif-card" style={{ padding: '1.25rem' }} role="article">
             <div className="notif-type" style={{ color: notifColor(notif.type), fontSize: '0.85rem', marginBottom: '0.5rem' }}>
               {notifTypeLabel(notif.type)}

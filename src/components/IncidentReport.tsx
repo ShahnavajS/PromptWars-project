@@ -3,7 +3,7 @@
 // Gemini-generated natural language summaries
 // ============================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Brain, Loader, ChevronRight } from 'lucide-react';
 import type { Zone, AgentAlert, ScenarioEvent } from '../types';
 import { generateIncidentSummary, type GeminiSummary } from '../services/gemini';
@@ -21,48 +21,57 @@ const RISK_COLORS: Record<string, string> = {
   critical: 'var(--color-danger)',
 };
 
+const ZONE_BY_SCENARIO: Record<Exclude<ScenarioEvent, 'reset'>, string> = {
+  'medical-emergency': 'north-stand',
+  'crowd-fight': 'se-corner',
+  'halftime-surge': 'north-stand',
+  'post-game-exodus': 'gate-north',
+  'weather-delay': 'north-stand',
+};
+
 const IncidentReport: React.FC<IncidentReportProps> = ({ activeScenario, zones, alerts }) => {
-  const [report, setReport] = useState<GeminiSummary | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [lastScenario, setLastScenario] = useState<ScenarioEvent | null>(null);
+  const [reportState, setReportState] = useState<{ scenario: ScenarioEvent; report: GeminiSummary } | null>(null);
+  const requestedScenarioRef = useRef<ScenarioEvent | null>(null);
 
   useEffect(() => {
-    // Only generate a report when a NEW critical scenario activates
-    if (
-      activeScenario &&
-      activeScenario !== 'reset' &&
-      activeScenario !== lastScenario
-    ) {
-      setLastScenario(activeScenario);
-      setLoading(true);
-      setReport(null);
-
-      // Find the most relevant zone for this incident
-      const zoneMap: Record<string, string> = {
-        'medical-emergency': 'north-stand',
-        'crowd-fight': 'se-corner',
-        'halftime-surge': 'north-stand',
-        'post-game-exodus': 'gate-north',
-        'weather-delay': 'north-stand',
-      };
-      const targetZoneId = zoneMap[activeScenario] || 'north-stand';
-      const zone = zones.find(z => z.id === targetZoneId) || zones[0];
-
-      generateIncidentSummary(activeScenario, zone, alerts)
-        .then(summary => {
-          setReport(summary);
-          setLoading(false);
-        })
-        .catch(() => {
-          setLoading(false);
-        });
+    if (!activeScenario || activeScenario === 'reset') {
+      requestedScenarioRef.current = null;
+      return;
     }
 
-    if (activeScenario === 'reset' || activeScenario === null) {
-      setReport(null);
-      setLastScenario(null);
+    // Only generate a report when a new critical scenario activates.
+    if (requestedScenarioRef.current === activeScenario) {
+      return;
     }
-  }, [activeScenario]);
+
+    requestedScenarioRef.current = activeScenario;
+    const targetZoneId = ZONE_BY_SCENARIO[activeScenario];
+    const zone = zones.find(z => z.id === targetZoneId) || zones[0];
+    let cancelled = false;
+
+    generateIncidentSummary(activeScenario, zone, alerts)
+      .then(summary => {
+        if (!cancelled) {
+          setReportState({ scenario: activeScenario, report: summary });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          requestedScenarioRef.current = null;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeScenario, alerts, zones]);
+
+  const report = reportState?.scenario === activeScenario ? reportState.report : null;
+  const loading = Boolean(
+    activeScenario &&
+    activeScenario !== 'reset' &&
+    !report
+  );
 
   if (!report && !loading) return null;
 

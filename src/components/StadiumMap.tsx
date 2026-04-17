@@ -34,7 +34,7 @@ function getTrendArrow(trend: string): string {
   return '–';
 }
 
-const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
+const StadiumMap: React.FC<StadiumMapProps> = React.memo(({ zones }) => {
   const [hoveredZone, setHoveredZone] = useState<Zone | null>(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
 
@@ -67,6 +67,13 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
           <pattern id="lockdown-stripe" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="10" height="20" fill="rgba(239, 68, 68, 0.8)"/>
             <rect x="10" width="10" height="20" fill="rgba(0, 0, 0, 0.8)"/>
+          </pattern>
+          {/* Crosshatch pattern for color-blind accessibility on high-density zones */}
+          <pattern id="crosshatch-critical" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5" />
+          </pattern>
+          <pattern id="crosshatch-high" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+            <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
           </pattern>
           {/* Glow filter for hot zones */}
           <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
@@ -132,7 +139,27 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
           const showLabel = width > 30 && height > 30;
 
           return (
-            <g key={zone.id}>
+            <g
+              key={zone.id}
+              tabIndex={0}
+              role="button"
+              aria-label={`Zone ${zone.name}, Capacity ${Math.round(zone.density * 100)}%`}
+              onFocus={(e) => {
+                // Determine a basic tooltip position based on the SVG element
+                const svgRect = (e.target as SVGGElement).ownerSVGElement?.getBoundingClientRect();
+                if (svgRect) {
+                  setTooltipPos({ x: svgRect.left + x + width/2, y: svgRect.top + y });
+                }
+                setHoveredZone(zone);
+              }}
+              onBlur={handleMouseLeave}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  // Additional focus/select action can act here
+                }
+              }}
+            >
               <rect
                 className="zone-rect"
                 x={x}
@@ -146,6 +173,18 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
                 onMouseMove={(e) => handleMouseMove(e, zone)}
                 onMouseLeave={handleMouseLeave}
               />
+              {/* Color-blind accessibility: crosshatch overlay for high density */}
+              {!zone.lockdown && zone.density > 0.78 && (
+                <rect
+                  x={x}
+                  y={y}
+                  width={width}
+                  height={height}
+                  rx={rx || 6}
+                  fill={zone.density > 0.88 ? 'url(#crosshatch-critical)' : 'url(#crosshatch-high)'}
+                  pointerEvents="none"
+                />
+              )}
               {showLabel && !isGate && (
                 <>
                   <text
@@ -238,6 +277,8 @@ const StadiumMap: React.FC<StadiumMapProps> = ({ zones }) => {
       </div>
     </div>
   );
-};
+});
+
+StadiumMap.displayName = 'StadiumMap';
 
 export default StadiumMap;

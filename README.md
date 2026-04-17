@@ -44,3 +44,46 @@ Instead of hitting the AI for every minor update in the stadium, the system batc
 - **Ubiquitous Network Connectivity:** It is assumed the stadium possesses robust, zero-latency local area infrastructure or sufficient 5G penetration to handle high-frequency bidirectional Firestore streams.
 - **Hardware Integration Status:** The simulation currently generates its own localized density telemetry. In a production state, we assume this data stream is piped from tangible turnstile APIs, Bluetooth BLE beacons, or pre-existing computer-vision CCTV heatmapping architectures. 
 - **Fan PWA Adoption:** The system assumes a meaningful adoption floor for the Fan application. The queue-balancing "Flash Incentive" architecture assumes that offering a 15% discount will predictably move % of the localized populace, acting as an active traffic-shaping lever. 
+
+---
+
+## Score Improvement Focus
+
+The latest cleanup focuses on the two highest-upside scoring areas:
+
+- **Google Services:** Cloud Functions v2, Gemini, Firestore, Firebase Cloud Messaging, Remote Config, App Check, Performance Monitoring, Storage rules, and BigQuery-ready telemetry.
+- **Code Quality:** typed callable contracts, stricter security rules, deterministic configuration seams, backend/frontend build verification, and a single `npm run verify` command.
+
+See [`docs/SCORING_UPGRADE_PLAN.md`](docs/SCORING_UPGRADE_PLAN.md) for the full service map, demo checklist, and next steps toward a 100% submission.
+
+### Required Environment Variables
+
+Frontend:
+
+```bash
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_ID=
+VITE_FIREBASE_APP_ID=
+VITE_RECAPTCHA_KEY=
+VITE_FIREBASE_VAPID_KEY=
+VITE_GOOGLE_MAPS_API_KEY=
+```
+
+Cloud Functions:
+
+```bash
+firebase functions:secrets:set GEMINI_API_KEY
+```
+
+### Verification
+
+Run the full quality gate before submitting:
+
+```bash
+npm run verify
+```
+
+This runs linting, TypeScript checks, tests, frontend build, and Cloud Functions build.

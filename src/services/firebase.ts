@@ -6,7 +6,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, onSnapshot, collection, serverTimestamp, query, orderBy, limit, type Unsubscribe } from 'firebase/firestore';
 import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getAnalytics, logEvent, isSupported as isAnalyticsSupported } from 'firebase/analytics';
+import { getAnalytics, logEvent, isSupported as isAnalyticsSupported, type Analytics, type CustomParams } from 'firebase/analytics';
 import { getPerformance } from 'firebase/performance';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getRemoteConfig, fetchAndActivate, getNumber, getBoolean } from 'firebase/remote-config';
@@ -31,7 +31,7 @@ export const auth = getAuth(app);
 export const storage = getStorage(app);
 
 // Initialize Advanced Services
-let analytics: any = null;
+let analytics: Analytics | null = null;
 
 if (!isDemo) {
   isAnalyticsSupported().then(supported => {
@@ -55,7 +55,7 @@ if (typeof window !== 'undefined' && import.meta.env.VITE_RECAPTCHA_KEY && !isDe
 }
 
 // ── Service Helpers ────────────────────
-export const logSystemEvent = (eventName: string, params?: Record<string, any>) => {
+export const logSystemEvent = (eventName: string, params?: CustomParams) => {
   if (analytics) {
     logEvent(analytics, eventName, params);
   }
@@ -109,8 +109,8 @@ export async function signInAdmin(email: string, pass: string): Promise<string> 
   try {
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     return cred.user.uid;
-  } catch (error: any) {
-    throw new Error(error.message);
+  } catch (error: unknown) {
+    throw new Error(error instanceof Error ? error.message : 'Admin sign-in failed');
   }
 }
 
@@ -273,7 +273,18 @@ export const pushStadiumEvent = async (type: string, location: string, severity:
   }
 };
 
-export const listenToAIDecisions = (callback: (decision: any) => void) => {
+export interface AIDecision {
+  id: string;
+  action?: 'reroute' | 'evacuate' | 'hold';
+  target?: string;
+  reason?: string;
+  confidence?: number;
+  error?: string;
+  fallbackAction?: string;
+  [key: string]: unknown;
+}
+
+export const listenToAIDecisions = (callback: (decision: AIDecision) => void) => {
   const decisionsQuery = query(
     collection(db, 'ai_decisions'),
     orderBy('timestamp', 'desc'),

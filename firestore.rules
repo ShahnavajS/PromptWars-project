@@ -1,50 +1,79 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
 
-    // ── Public live data — fans can read zone/routing/incentive data ──
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isShortString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function isStadiumEvent() {
+      return request.resource.data.keys().hasOnly(['id', 'type', 'location', 'severity', 'details', 'timestamp'])
+        && isShortString(request.resource.data.type, 40)
+        && isShortString(request.resource.data.location, 80)
+        && isShortString(request.resource.data.severity, 30)
+        && isShortString(request.resource.data.details, 500)
+        && request.resource.data.timestamp is number;
+    }
+
+    // Public live data for fan-facing dashboards.
     match /live/zones {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     match /live/routing {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     match /live/incentives {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
     match /live/fan-notification {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAdmin();
     }
 
-    // ── Restricted live data — only admins can read/write incidents & alerts ──
+    // Restricted operational data.
     match /live/incidents/{document=**} {
-      allow read: if request.auth != null && request.auth.token.admin == true;
-      allow write: if request.auth != null;
+      allow read, write: if isAdmin();
     }
     match /live/auto-alerts {
-      allow read: if request.auth != null && request.auth.token.admin == true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow read, write: if isAdmin();
     }
     match /live/ai-dedup {
-      allow read, write: if false; // Only server-side (Cloud Functions)
+      allow read, write: if false;
     }
 
-    // ── Fan-specific data ──
+    // AI pipeline: admins create validated events; Cloud Functions write decisions.
+    match /stadium_events/{eventId} {
+      allow create: if isAdmin() && isStadiumEvent();
+      allow read, update, delete: if isAdmin();
+    }
+    match /ai_decisions/{decisionId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /analytics_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    // Fan-specific data is written by Cloud Functions/Admin SDK only.
     match /fans/{uid}/{document=**} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false; // Only server writes
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
 
-    // ── Admin config ──
     match /admin/{document=**} {
-      allow read, write: if request.auth != null && request.auth.token.admin == true;
+      allow read, write: if isAdmin();
     }
 
-    // ── Default deny everything else ──
     match /{document=**} {
       allow read, write: if false;
     }

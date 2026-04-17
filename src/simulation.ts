@@ -163,7 +163,7 @@ export class SimulationEngine {
         }
         break;
 
-      case 'medical-emergency':
+      case 'medical-emergency': {
         // One zone goes critical
         const emergZone = this.zones.find(z => z.id === 'north-stand')!;
         emergZone.currentOccupancy = emergZone.capacity * 0.94;
@@ -176,6 +176,7 @@ export class SimulationEngine {
         adj.density = 0.88;
         adj.trend = 'rising';
         break;
+      }
 
       case 'post-game-exodus':
         // Gates max out, stands empty
@@ -192,12 +193,13 @@ export class SimulationEngine {
         }
         break;
 
-      case 'crowd-fight':
+      case 'crowd-fight': {
         const fightZone = this.zones.find(z => z.id === 'se-corner')!;
         fightZone.currentOccupancy = fightZone.capacity * 0.92;
         fightZone.density = 0.92;
         fightZone.trend = 'rising';
         break;
+      }
 
       case 'weather-delay':
         // People move from exposed stands to covered areas (corners, gates)

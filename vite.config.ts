@@ -1,16 +1,18 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react() as any],
+  plugins: [react() as unknown as Plugin],
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          firebase: ['firebase/app', 'firebase/firestore']
-        }
+        manualChunks(id) {
+          if (id.includes('node_modules/firebase/')) {
+            return 'firebase';
+          }
+        },
       },
     },
     chunkSizeWarningLimit: 700,

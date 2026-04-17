@@ -7,6 +7,10 @@ interface AuthGateProps {
   onAuthSuccess: (role: 'fan' | 'admin') => void;
 }
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
   const [mode, setMode] = useState<'landing' | 'admin-login'>('landing');
   const [email, setEmail] = useState('');
@@ -46,7 +50,7 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
     try {
       await signInFan(); // Anonymous frictionless auth
       onAuthSuccess('fan');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[AuthGate] Fan sign-in failed:', err);
       setError('Could not connect. Please try again.');
       setLoading(false);
@@ -61,8 +65,8 @@ export default function AuthGate({ onAuthSuccess }: AuthGateProps) {
     try {
       await signInAdmin(email, password);
       onAuthSuccess('admin');
-    } catch (err: any) {
-      setError(err.message || 'Invalid admin credentials');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Invalid admin credentials'));
       setLoading(false);
     }
   };

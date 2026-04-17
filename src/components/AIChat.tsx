@@ -8,6 +8,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MessageCircle, Send, X, Bot, User, Loader, Sparkles } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getApp } from 'firebase/app';
+import { useSimulationStore } from '../store/simulationStore';
 import type { SimulationState } from '../types';
 
 interface ChatMessage {
@@ -17,8 +18,21 @@ interface ChatMessage {
   timestamp: number;
 }
 
-interface AIChatProps {
-  state: SimulationState;
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content: "Hi! I'm your StadiumIQ AI assistant. I can help you find food, restrooms, navigate crowds, or find the fastest exit. What do you need?",
+  timestamp: 0,
+};
+
+function createChatMessage(role: ChatMessage['role'], content: string, idPrefix: string): ChatMessage {
+  const timestamp = Date.now();
+  return {
+    id: `${idPrefix}-${timestamp}`,
+    role,
+    content,
+    timestamp,
+  };
 }
 
 // ── Cloud Function reference (cached) ────────
@@ -122,16 +136,9 @@ const QUICK_ACTIONS = [
   { label: '👥 Crowd status', query: 'Which areas are most crowded right now?' },
 ];
 
-const AIChat: React.FC<AIChatProps> = ({ state }) => {
+const AIChat: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: "Hi! I'm your StadiumIQ AI assistant. I can help you find food, restrooms, navigate crowds, or find the fastest exit. What do you need?",
-      timestamp: Date.now(),
-    }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -146,26 +153,34 @@ const AIChat: React.FC<AIChatProps> = ({ state }) => {
     const query = text || input.trim();
     if (!query || isLoading) return;
 
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: query,
-      timestamp: Date.now(),
-    };
+    const userMsg = createChatMessage('user', query, 'user');
 
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
 
-    const systemContext = buildSystemContext(state);
+    // Read Zustand store snapshot only when sending a message (not on every tick)
+    const storeState = useSimulationStore.getState();
+    const stateSnapshot: SimulationState = {
+      zones: storeState.zones,
+      queues: storeState.queues,
+      alerts: storeState.alerts,
+      agentStatuses: storeState.agentStatuses,
+      incentives: storeState.incentives,
+      fanNotifications: storeState.fanNotifications,
+      totalPopulation: storeState.totalPopulation,
+      totalCapacity: storeState.totalCapacity,
+      capacityPercent: storeState.capacityPercent,
+      eventPhase: storeState.eventPhase,
+      elapsedSeconds: storeState.elapsedSeconds,
+      safetyLevel: storeState.safetyLevel,
+      activeScenario: storeState.activeScenario,
+      tickCount: storeState.tickCount,
+    };
+    const systemContext = buildSystemContext(stateSnapshot);
     const reply = await callGemini(query, systemContext);
 
-    const assistantMsg: ChatMessage = {
-      id: `ai-${Date.now()}`,
-      role: 'assistant',
-      content: reply,
-      timestamp: Date.now(),
-    };
+    const assistantMsg = createChatMessage('assistant', reply, 'ai');
 
     setMessages(prev => [...prev, assistantMsg]);
     setIsLoading(false);

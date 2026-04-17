@@ -6,6 +6,7 @@
 import { describe, test, expect, beforeEach } from 'vitest';
 import { SimulationEngine } from '../simulation';
 import { orchestrate } from '../agents';
+import type { FanNotification, FlashIncentive } from '../types';
 
 // ── Suite 1: Full Pipeline Simulation ────────────
 
@@ -112,7 +113,7 @@ describe('StadiumIQ AI Pipeline Integration', () => {
     engine.triggerEvent('halftime-surge');
 
     // Run many ticks — notifications are probabilistic per tick
-    let allFanNotifs: any[] = [];
+    const allFanNotifs: FanNotification[] = [];
     for (let i = 0; i < 30; i++) {
       engine.tick();
       const result = orchestrate(engine.zones, engine.queues, engine.activeScenario, engine.getTickCount());
@@ -178,7 +179,7 @@ describe('StadiumIQ AI Pipeline Integration', () => {
     // Create queue imbalance by triggering halftime
     engine.triggerEvent('halftime-surge');
 
-    let allIncentives: any[] = [];
+    const allIncentives: FlashIncentive[] = [];
     for (let i = 0; i < 15; i++) {
       engine.tick();
       const result = orchestrate(engine.zones, engine.queues, engine.activeScenario, engine.getTickCount());

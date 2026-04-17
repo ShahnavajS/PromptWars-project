@@ -9,6 +9,7 @@
   /* Background */
   --bg-void: #06080d;
   --bg-base: #0a0e17;
+  --bg-default: var(--bg-base);
   --bg-surface: rgba(15, 20, 32, 0.65);
   --bg-elevated: rgba(22, 28, 42, 0.75);
   --bg-card: rgba(18, 24, 38, 0.6);
@@ -818,6 +819,36 @@ body {
 
 .fan-cta-btn:hover {
   background: #2563eb;
+}
+
+.fan-alerts-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.fan-alerts-btn:hover:not(:disabled) {
+  border-color: var(--accent-blue);
+  background: rgba(59, 130, 246, 0.2);
+  transform: translateY(-1px);
+}
+
+.fan-alerts-btn:disabled {
+  color: var(--color-success);
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  cursor: default;
 }
 
 /* ── Bottom Bar (Stats + Events) ───────────── */

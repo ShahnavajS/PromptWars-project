@@ -431,12 +431,23 @@ export interface OrchestratorResult {
   safetyLevel: 'normal' | 'elevated' | 'critical';
 }
 
+export interface AgentConfig {
+  crowdSpikeThreshold: number;
+}
+
+const DEFAULT_AGENT_CONFIG: AgentConfig = {
+  crowdSpikeThreshold: 0.85,
+};
+
 export function orchestrate(
   zones: Zone[],
   queues: QueuePoint[],
   activeScenario: ScenarioEvent | null,
-  tickCount: number
+  tickCount: number,
+  config: Partial<AgentConfig> = {}
 ): OrchestratorResult {
+  const agentConfig = { ...DEFAULT_AGENT_CONFIG, ...config };
+
   // Run each agent
   const crowd = runCrowdAgent(zones, tickCount);
   const queue = runQueueAgent(queues, zones, tickCount);
@@ -455,9 +466,10 @@ export function orchestrate(
 
   // Determine safety level
   let safetyLevel: 'normal' | 'elevated' | 'critical' = 'normal';
+  const hasHighDensityZone = zones.some(z => z.type !== 'field' && z.density > agentConfig.crowdSpikeThreshold);
   if (safety.status.status === 'critical' || activeScenario === 'medical-emergency' || activeScenario === 'crowd-fight') {
     safetyLevel = 'critical';
-  } else if (crowd.status.status === 'alert' || allAlerts.some(a => a.severity === 'warning')) {
+  } else if (hasHighDensityZone || crowd.status.status === 'alert' || allAlerts.some(a => a.severity === 'warning')) {
     safetyLevel = 'elevated';
   }
 

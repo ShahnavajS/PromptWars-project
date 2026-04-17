@@ -115,4 +115,18 @@ describe('Orchestrator', () => {
     const result = orchestrate(lowDensityZones, INITIAL_QUEUES, null, 1);
     expect(['normal', 'elevated']).toContain(result.safetyLevel);
   });
+
+  it('uses configured density threshold when setting elevated safety level', () => {
+    const tunedZones = INITIAL_ZONES.map(z => ({
+      ...z,
+      density: z.id === 'north-stand' ? 0.65 : 0.3,
+      trend: 'stable' as const,
+    }));
+
+    const result = orchestrate(tunedZones, INITIAL_QUEUES, null, 1, {
+      crowdSpikeThreshold: 0.6,
+    });
+
+    expect(result.safetyLevel).toBe('elevated');
+  });
 });

@@ -78,14 +78,13 @@ interface DemoWalkthroughProps {
 const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({ onTriggerEvent, isVisible, onClose }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [countdown, setCountdown] = useState(DEMO_STEPS[0].duration);
 
   // Auto-advance timer
   useEffect(() => {
     if (!isPlaying || !isVisible) return;
 
     const step = DEMO_STEPS[currentStep];
-    setCountdown(step.duration);
 
     // Fire auto-action if this step has one
     if (step.autoAction) {
@@ -97,7 +96,9 @@ const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({ onTriggerEvent, isVis
         if (prev <= 1) {
           // Advance to next step
           if (currentStep < DEMO_STEPS.length - 1) {
-            setCurrentStep(s => s + 1);
+            const nextStep = currentStep + 1;
+            setCurrentStep(nextStep);
+            return DEMO_STEPS[nextStep].duration;
           } else {
             setIsPlaying(false);
           }
@@ -114,6 +115,7 @@ const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({ onTriggerEvent, isVis
     if (currentStep < DEMO_STEPS.length - 1) {
       const nextStep = currentStep + 1;
       setCurrentStep(nextStep);
+      setCountdown(DEMO_STEPS[nextStep].duration);
       if (DEMO_STEPS[nextStep].autoAction) {
         onTriggerEvent(DEMO_STEPS[nextStep].autoAction!);
       }
@@ -122,12 +124,15 @@ const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({ onTriggerEvent, isVis
 
   const handlePrev = useCallback(() => {
     if (currentStep > 0) {
-      setCurrentStep(s => s - 1);
+      const prevStep = currentStep - 1;
+      setCurrentStep(prevStep);
+      setCountdown(DEMO_STEPS[prevStep].duration);
     }
   }, [currentStep]);
 
   const handleStartDemo = useCallback(() => {
     setCurrentStep(0);
+    setCountdown(DEMO_STEPS[0].duration);
     setIsPlaying(true);
     onTriggerEvent('reset');
   }, [onTriggerEvent]);
@@ -201,6 +206,7 @@ const DemoWalkthrough: React.FC<DemoWalkthroughProps> = ({ onTriggerEvent, isVis
               className={`demo-dot ${i === currentStep ? 'active' : ''} ${i < currentStep ? 'completed' : ''}`}
               onClick={() => {
                 setCurrentStep(i);
+                setCountdown(DEMO_STEPS[i].duration);
                 setIsPlaying(false);
                 if (s.autoAction) onTriggerEvent(s.autoAction);
               }}
